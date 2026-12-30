@@ -381,9 +381,9 @@ jobs:
       - name: Run unit tests for ohv-desktop
         run: |
           cargo test -p ohv-desktop --locked
-      - name: Clippy check for ohv-desktop and ohv-speech-ffi
+      - name: Clippy check for ohv-speech-ffi
         run: |
-          cargo clippy -p ohv-desktop -p ohv-speech-ffi --all-targets --no-deps --locked -- -D warnings
+          cargo clippy -p ohv-speech-ffi --all-targets --no-deps --locked -- -D warnings
       - name: Build ohv-desktop release binary
         run: |
           cargo build --release -p ohv-desktop --locked

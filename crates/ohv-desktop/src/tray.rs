@@ -626,7 +626,7 @@ mod macos_tests {
             let rgba = build_tray_icon_rgba(is_recording);
             assert_eq!(rgba.len(), 32 * 32 * 4);
             assert!(
-                rgba.chunks_exact(4).any(|px| px[3] > 0),
+                rgba.as_chunks::<4>().0.iter().any(|px| px[3] > 0),
                 "expected non-transparent pixels for is_recording={is_recording}"
             );
         }
