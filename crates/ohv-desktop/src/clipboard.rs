@@ -9,7 +9,7 @@ pub struct DeliveryOutcome {
     pub pasted: bool,
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn wait_with_timeout(
     child: &mut std::process::Child,
     timeout: Duration,
@@ -229,7 +229,107 @@ pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(target_os = "macos")]
+pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new("/usr/bin/pbcopy")
+        .env("LC_CTYPE", "UTF-8")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("macOS クリップボード起動に失敗 (pbcopy): {e}"))?;
+
+    let write_ok = child
+        .stdin
+        .take()
+        .map(|mut stdin| stdin.write_all(text.as_bytes()).is_ok())
+        .unwrap_or(false);
+    if !write_ok {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("macOS クリップボード書込に失敗 (pbcopy stdin)".to_string());
+    }
+
+    let status = wait_with_timeout(&mut child, Duration::from_secs(2))
+        .map_err(|e| format!("macOS クリップボード設定に失敗 (pbcopy): {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "macOS クリップボード設定に失敗 (pbcopy exit={status})"
+        ))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn try_auto_paste_macos() -> bool {
+    use std::ffi::c_void;
+
+    type CGEventRef = *mut c_void;
+    type CGEventSourceRef = *const c_void;
+    type CGEventFlags = u64;
+    type CGKeyCode = u16;
+    type CGEventTapLocation = u32;
+
+    const K_CG_HID_EVENT_TAP: CGEventTapLocation = 0;
+    const K_CG_EVENT_FLAG_MASK_COMMAND: CGEventFlags = 0x0010_0000;
+    const K_VK_ANSI_V: CGKeyCode = 9;
+
+    #[link(name = "ApplicationServices", kind = "framework")]
+    extern "C" {
+        fn AXIsProcessTrusted() -> u8;
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventCreateKeyboardEvent(
+            source: CGEventSourceRef,
+            virtual_key: CGKeyCode,
+            key_down: bool,
+        ) -> CGEventRef;
+        fn CGEventSetFlags(event: CGEventRef, flags: CGEventFlags);
+        fn CGEventPost(tap: CGEventTapLocation, event: CGEventRef);
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFRelease(cf: *const c_void);
+    }
+
+    if unsafe { AXIsProcessTrusted() } == 0 {
+        eprintln!("[ohv-paste] Accessibility permission not granted; skipped Cmd+V auto-paste");
+        return false;
+    }
+
+    // Yield briefly so pbcopy pasteboard update settles before Cmd+V is posted.
+    std::thread::sleep(Duration::from_millis(55));
+
+    unsafe {
+        let key_down = CGEventCreateKeyboardEvent(std::ptr::null(), K_VK_ANSI_V, true);
+        let key_up = CGEventCreateKeyboardEvent(std::ptr::null(), K_VK_ANSI_V, false);
+        if key_down.is_null() || key_up.is_null() {
+            if !key_down.is_null() {
+                CFRelease(key_down);
+            }
+            if !key_up.is_null() {
+                CFRelease(key_up);
+            }
+            return false;
+        }
+        CGEventSetFlags(key_down, K_CG_EVENT_FLAG_MASK_COMMAND);
+        CGEventSetFlags(key_up, K_CG_EVENT_FLAG_MASK_COMMAND);
+        CGEventPost(K_CG_HID_EVENT_TAP, key_down);
+        CGEventPost(K_CG_HID_EVENT_TAP, key_up);
+        CFRelease(key_down);
+        CFRelease(key_up);
+    }
+    true
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 pub fn copy_to_clipboard(_text: &str) -> Result<(), String> {
     Ok(())
 }
@@ -272,6 +372,10 @@ pub fn deliver_text(
         if auto_paste {
             pasted = try_auto_paste_linux();
         }
+        #[cfg(target_os = "macos")]
+        if auto_paste {
+            pasted = try_auto_paste_macos();
+        }
 
         Ok(DeliveryOutcome {
             latency_ms: t0.elapsed().as_secs_f32() * 1000.0,
@@ -281,7 +385,7 @@ pub fn deliver_text(
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod tests {
     use super::*;
     use std::process::{Command, Stdio};

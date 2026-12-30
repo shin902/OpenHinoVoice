@@ -245,7 +245,25 @@ fn play_wav_blocking(wav: &[u8]) {
     let _ = std::fs::remove_file(&tmp_path);
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(target_os = "macos")]
+fn play_wav_blocking(wav: &[u8]) {
+    use std::process::{Command, Stdio};
+
+    let pid = std::process::id();
+    let tmp_path = std::env::temp_dir().join(format!("ohv-sound-{pid}.wav"));
+    if std::fs::write(&tmp_path, wav).is_err() {
+        return;
+    }
+    let _ = Command::new("/usr/bin/afplay")
+        .arg(&tmp_path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = std::fs::remove_file(&tmp_path);
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn play_wav_blocking(_wav: &[u8]) {}
 
 #[cfg(test)]

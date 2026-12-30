@@ -1,6 +1,6 @@
 # OpenHinoVoice
 
-[English](README.en.md)
+[English](README.en.md) | [macOS (ohv-desktop)](docs/macos.md)
 
 Windows 向けの日本語音声入力アプリです。キーを押して話し、Enter を押すだけで、話した内容がいま開いているアプリに文字で入ります。
 

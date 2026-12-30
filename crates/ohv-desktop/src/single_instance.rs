@@ -1,4 +1,4 @@
-//! Single-instance guard using a per-user Unix domain socket (Linux) so launching
+//! Single-instance guard using a per-user Unix domain socket (Linux & macOS) so launching
 //! OpenHinoVoice a second time brings the running window to front instead of spawning
 //! duplicate background instances.
 
@@ -6,7 +6,7 @@ use std::sync::mpsc::Sender;
 
 use ohv_ui_app::DesktopCommand;
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod imp {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::{UnixListener, UnixStream};
@@ -84,7 +84,7 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(unix))]
 mod imp {
     use ohv_ui_app::DesktopCommand;
     use std::sync::mpsc::Sender;
