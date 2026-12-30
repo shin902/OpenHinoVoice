@@ -482,6 +482,7 @@ mod imp {
     const K_CG_EVENT_TAP_DISABLED_BY_USER_INPUT: CGEventType = 0xFFFF_FFFF;
     const K_CG_KEYBOARD_EVENT_AUTOREPEAT: CGEventField = 8;
     const K_CG_KEYBOARD_EVENT_KEYCODE: CGEventField = 9;
+    const K_CG_EVENT_SOURCE_USER_DATA: CGEventField = 42;
 
     const K_CG_EVENT_FLAG_MASK_SHIFT: CGEventFlags = 0x0002_0000;
     const K_CG_EVENT_FLAG_MASK_CONTROL: CGEventFlags = 0x0004_0000;
@@ -562,6 +563,12 @@ mod imp {
             }
 
             if event_type != K_CG_EVENT_KEY_DOWN || event.is_null() {
+                return event;
+            }
+
+            let user_data =
+                unsafe { CGEventGetIntegerValueField(event, K_CG_EVENT_SOURCE_USER_DATA) };
+            if user_data == crate::clipboard::SYNTHETIC_PASTE_EVENT_TAG {
                 return event;
             }
 

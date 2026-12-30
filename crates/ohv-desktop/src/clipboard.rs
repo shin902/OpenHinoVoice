@@ -264,6 +264,11 @@ pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
     }
 }
 
+/// Marker stored in `kCGEventSourceUserData` so the macOS `CGEventTap` global hotkey
+/// listener ignores synthetic `Cmd+V` events posted by [`try_auto_paste_macos`].
+#[cfg(target_os = "macos")]
+pub(crate) const SYNTHETIC_PASTE_EVENT_TAG: i64 = 0x4F48_5650_4153_5445;
+
 #[cfg(target_os = "macos")]
 fn try_auto_paste_macos() -> bool {
     use std::ffi::c_void;
@@ -271,11 +276,13 @@ fn try_auto_paste_macos() -> bool {
     type CGEventRef = *mut c_void;
     type CGEventSourceRef = *const c_void;
     type CGEventFlags = u64;
+    type CGEventField = u32;
     type CGKeyCode = u16;
     type CGEventTapLocation = u32;
 
     const K_CG_HID_EVENT_TAP: CGEventTapLocation = 0;
     const K_CG_EVENT_FLAG_MASK_COMMAND: CGEventFlags = 0x0010_0000;
+    const K_CG_EVENT_SOURCE_USER_DATA: CGEventField = 42;
     const K_VK_ANSI_V: CGKeyCode = 9;
 
     #[link(name = "ApplicationServices", kind = "framework")]
@@ -291,6 +298,7 @@ fn try_auto_paste_macos() -> bool {
             key_down: bool,
         ) -> CGEventRef;
         fn CGEventSetFlags(event: CGEventRef, flags: CGEventFlags);
+        fn CGEventSetIntegerValueField(event: CGEventRef, field: CGEventField, value: i64);
         fn CGEventPost(tap: CGEventTapLocation, event: CGEventRef);
     }
 
@@ -303,9 +311,6 @@ fn try_auto_paste_macos() -> bool {
         eprintln!("[ohv-paste] Accessibility permission not granted; skipped Cmd+V auto-paste");
         return false;
     }
-
-    // Yield briefly so pbcopy pasteboard update settles before Cmd+V is posted.
-    std::thread::sleep(Duration::from_millis(55));
 
     unsafe {
         let key_down = CGEventCreateKeyboardEvent(std::ptr::null(), K_VK_ANSI_V, true);
@@ -321,6 +326,16 @@ fn try_auto_paste_macos() -> bool {
         }
         CGEventSetFlags(key_down, K_CG_EVENT_FLAG_MASK_COMMAND);
         CGEventSetFlags(key_up, K_CG_EVENT_FLAG_MASK_COMMAND);
+        CGEventSetIntegerValueField(
+            key_down,
+            K_CG_EVENT_SOURCE_USER_DATA,
+            SYNTHETIC_PASTE_EVENT_TAG,
+        );
+        CGEventSetIntegerValueField(
+            key_up,
+            K_CG_EVENT_SOURCE_USER_DATA,
+            SYNTHETIC_PASTE_EVENT_TAG,
+        );
         CGEventPost(K_CG_HID_EVENT_TAP, key_down);
         CGEventPost(K_CG_HID_EVENT_TAP, key_up);
         CFRelease(key_down);
