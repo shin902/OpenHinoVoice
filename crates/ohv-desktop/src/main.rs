@@ -102,6 +102,14 @@ fn create_application() -> gpui::Application {
     .with_quit_mode(gpui::QuitMode::Explicit)
 }
 
+#[cfg(target_os = "macos")]
+fn create_application() -> gpui::Application {
+    gpui::Application::with_platform(std::rc::Rc::new(gpui_platform_macos::MacPlatform::new(
+        false,
+    )))
+    .with_quit_mode(gpui::QuitMode::Explicit)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn begin_recording_flow(
     session: &mut DesktopSession,
@@ -863,10 +871,17 @@ fn apply_updates_to_state(
                 st.notice_message = Some(if *pasted {
                     format!("認識完了 ({:.0}ms) — 貼り付けました", item.total_ms)
                 } else if *auto_paste_requested {
-                    format!(
+                    #[cfg(target_os = "macos")]
+                    let msg = format!(
+                        "認識完了 ({:.0}ms) — クリップボードにコピーしました（Cmd+V で貼付）",
+                        item.total_ms
+                    );
+                    #[cfg(not(target_os = "macos"))]
+                    let msg = format!(
                         "認識完了 ({:.0}ms) — クリップボードにコピーしました（Ctrl+V で貼付）",
                         item.total_ms
-                    )
+                    );
+                    msg
                 } else {
                     format!(
                         "認識完了 ({:.0}ms) — クリップボードにコピーしました",
@@ -1174,6 +1189,7 @@ fn main() {
         let initial_hud_style = HudStyle::from_config(&config.hud_style);
         let main_window_id_set = Arc::clone(&main_window_id);
         let cmd_tx_reopen = cmd_tx.clone();
+        let tray_fg = Arc::clone(&tray);
 
         cx.spawn(async move |cx| {
             let _keep_single_instance = _single_instance;
@@ -1210,6 +1226,7 @@ fn main() {
             let mut last_frame = Instant::now();
 
             loop {
+                tray_fg.sync_main_thread();
                 let poll_interval = if overlay_animating || shadow_state.is_listening {
                     Duration::from_millis(16)
                 } else {

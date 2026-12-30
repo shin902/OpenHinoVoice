@@ -167,16 +167,30 @@ pub async fn open_live_overlay(
         }
     }
 
-    let popup_y = if caption_position == "bottom" {
-        px(760.0)
+    let pill_w = px(580.0);
+    let pill_h = px(76.0);
+    let display_bounds = cx.update(|cx| cx.primary_display().map(|d| d.bounds()));
+    let (popup_x, popup_y) = if let Some(bounds) = display_bounds {
+        let x = bounds.origin.x + (bounds.size.width - pill_w) / 2.0;
+        let y = if caption_position == "bottom" {
+            bounds.origin.y + bounds.size.height - pill_h - px(96.0)
+        } else {
+            bounds.origin.y + px(36.0)
+        };
+        (x, y)
     } else {
-        px(24.0)
+        let y = if caption_position == "bottom" {
+            px(760.0)
+        } else {
+            px(24.0)
+        };
+        (px(360.0), y)
     };
     let popup_opts = WindowOptions {
         titlebar: None,
         window_bounds: Some(WindowBounds::Windowed(Bounds {
-            origin: point(px(360.0), popup_y),
-            size: size(px(580.0), px(76.0)),
+            origin: point(popup_x, popup_y),
+            size: size(pill_w, pill_h),
         })),
         app_id: Some("openhinovoice-overlay".to_string()),
         window_background: WindowBackgroundAppearance::Transparent,

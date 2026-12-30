@@ -290,6 +290,13 @@ fn find_speech_cli() -> Option<PathBuf> {
             return Some(local_bin);
         }
     }
+    #[cfg(target_os = "macos")]
+    for abs in ["/opt/homebrew/bin/speech", "/usr/local/bin/speech"] {
+        let path = PathBuf::from(abs);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
     for candidate in ["speech", "speech.exe", "speech-cli"] {
         if Command::new(candidate)
             .arg("--version")

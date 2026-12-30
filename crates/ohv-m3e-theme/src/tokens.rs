@@ -295,7 +295,13 @@ pub struct M3ETypography {
 
 impl Default for M3ETypography {
     fn default() -> Self {
+        #[cfg(target_os = "macos")]
+        let ui: SharedString = ".SystemUIFont".into();
+        #[cfg(not(target_os = "macos"))]
         let ui: SharedString = "BIZ UDPGothic".into();
+        #[cfg(target_os = "macos")]
+        let mono: SharedString = "Menlo".into();
+        #[cfg(not(target_os = "macos"))]
         let mono: SharedString = "JetBrains Mono".into();
         let s = |f: &SharedString, sz: f32, lh: f32, w: FontWeight| M3ETypeStyle {
             font_family: f.clone(),

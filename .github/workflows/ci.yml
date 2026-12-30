@@ -361,6 +361,42 @@ jobs:
           path: target/linux-artifact/*
           retention-days: 7
 
+  macos-desktop-release:
+    name: Build & test macOS ohv-desktop
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Run unit tests for Haas and speech.cpp FFI crates
+        run: |
+          cargo test -p ohv-haas-ternary -p ohv-speech-ffi --locked --lib
+      - name: Run unit tests for ohv-desktop
+        run: |
+          cargo test -p ohv-desktop --locked
+      - name: Clippy check for ohv-speech-ffi
+        run: |
+          cargo clippy -p ohv-speech-ffi --all-targets --no-deps --locked -- -D warnings
+      - name: Build ohv-desktop release binary
+        run: |
+          cargo build --release -p ohv-desktop --locked
+          mkdir -p target/macos-artifact
+          cp target/release/ohv-desktop target/macos-artifact/ohv-desktop
+          shasum -a 256 target/macos-artifact/ohv-desktop > target/macos-artifact/SHA256SUMS.txt
+      - name: Upload macOS ohv-desktop binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-ohv-desktop-${{ github.sha }}
+          path: target/macos-artifact/*
+          retention-days: 7
+
   ui-check:
     name: Explicit UI diagnostics
     needs: build-and-test

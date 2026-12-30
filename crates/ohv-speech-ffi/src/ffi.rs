@@ -1109,6 +1109,15 @@ fn candidate_library_paths(explicit: Option<&Path>) -> Vec<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
+        if let Ok(home) = std::env::var("HOME") {
+            let home_lib = PathBuf::from(home).join(".local/lib");
+            paths.push(home_lib.join("libspeech.4.dylib"));
+            paths.push(home_lib.join("libspeech.dylib"));
+        }
+        paths.push(PathBuf::from("/opt/homebrew/lib/libspeech.4.dylib"));
+        paths.push(PathBuf::from("/opt/homebrew/lib/libspeech.dylib"));
+        paths.push(PathBuf::from("/usr/local/lib/libspeech.4.dylib"));
+        paths.push(PathBuf::from("/usr/local/lib/libspeech.dylib"));
         paths.push(PathBuf::from("libspeech.4.dylib"));
         paths.push(PathBuf::from("libspeech.dylib"));
     }

@@ -31,3 +31,7 @@ zbus = { version = "5", default-features = false, features = ["blocking-api"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui_platform_windows = "0.3.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform_macos = { version = "0.3.0", features = ["font-kit"] }
+tray-icon = "0.21"
