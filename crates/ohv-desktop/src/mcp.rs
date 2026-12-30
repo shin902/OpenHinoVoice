@@ -17,7 +17,7 @@ const DEFAULT_LIMIT: usize = 20;
 const MAX_LIMIT: usize = 100;
 
 #[derive(Debug, Clone, Serialize)]
-struct SearchHit {
+pub struct SearchHit {
     ts: u64,
     time: String,
     text: String,

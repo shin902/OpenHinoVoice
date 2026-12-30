@@ -169,10 +169,7 @@ pub async fn open_live_overlay(
 
     let pill_w = px(580.0);
     let pill_h = px(76.0);
-    let display_bounds = cx
-        .update(|cx| cx.primary_display().map(|d| d.bounds()))
-        .ok()
-        .flatten();
+    let display_bounds = cx.update(|cx| cx.primary_display().map(|d| d.bounds()));
     let (popup_x, popup_y) = if let Some(bounds) = display_bounds {
         let x = bounds.origin.x + (bounds.size.width - pill_w) / 2.0;
         let y = if caption_position == "bottom" {
